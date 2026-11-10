@@ -29,7 +29,7 @@ namespace HSKKebabLimits
             }
 
             int count = __result.count > 0 ? __result.count : t.stackCount;
-            StockpileCapacityRules.ApplyCapacityClamp(dest, map, t.def, ref count);
+            StockpileCapacityRules.ApplyCapacityClamp(dest, map, t, ref count);
             if (count <= 0)
             {
                 KebabLimitsLog.MessageVerbose(

@@ -146,7 +146,7 @@ namespace HSKKebabLimits
 
             int previous = __result;
             int count = __result;
-            StockpileCapacityRules.ApplyCapacityClamp(storeCell, map, thing.def, ref count);
+            StockpileCapacityRules.ApplyCapacityClamp(storeCell, map, thing, ref count);
             __result = Math.Max(count, 0);
 
             if (__result <= 0)

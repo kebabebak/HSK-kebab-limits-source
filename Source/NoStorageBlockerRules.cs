@@ -105,7 +105,8 @@ namespace HSKKebabLimits
             }
 
             int limitsSpace = 1;
-            ApplyCapacityClamp(c, map, thing.def, ref limitsSpace);
+            // Def-wide room can sit inside a stack this thing cannot join. That still fills the similar-stack cap.
+            ApplyCapacityClamp(c, map, thing, ref limitsSpace);
             if (limitsSpace <= 0)
             {
                 KebabLimitsLog.MessageVerbose(

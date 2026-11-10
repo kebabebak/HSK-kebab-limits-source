@@ -11,6 +11,38 @@ namespace HSKKebabLimits
 {
     public static partial class StockpileCapacityRules
     {
+        /// <summary>
+        /// Clamps a haul or placement count for this thing. After the def-wide cap, drops room that only exists inside stacks this thing cannot join.
+        ///
+        /// Ограничивает число для этой вещи. После общего потолка дефа убирает место, которое есть только внутри стопок, с которыми она не слипается.
+        /// </summary>
+        public static void ApplyCapacityClamp(IntVec3 cell, Map map, Thing item, ref int refCountValue)
+        {
+            if (item?.def == null)
+            {
+                return;
+            }
+
+            int before = refCountValue;
+            ApplyCapacityClamp(cell, map, item.def, ref refCountValue);
+            int defSpace = refCountValue;
+            if (defSpace <= 0)
+            {
+                return;
+            }
+
+            StockpileLimitBundle profile = StockpileProfileStore.FindOrNull(cell, map);
+            int mergeSpace = SimilarSpaceForIncoming(cell, map, item, profile);
+            if (mergeSpace >= defSpace)
+            {
+                return;
+            }
+
+            refCountValue = Math.Max(mergeSpace, 0);
+            KebabLimitsLog.MessageVerbose(
+                $"[HSK kebab limits] SimilarStackUnmergeable thing={item.def.defName} cell={cell} before={before} defSpace={defSpace} mergeSpace={mergeSpace} result={refCountValue} similarRaw={profile?.SimilarStackCountRaw}");
+        }
+
         /// <summary>Clamps a haul or placement count to remaining space under the storage limit profile at a cell.</summary>
         public static void ApplyCapacityClamp(IntVec3 cell, Map map, ThingDef itemDef, ref int refCountValue)
         {
@@ -34,6 +66,23 @@ namespace HSKKebabLimits
         {
             int space = Math.Max(requestedCount, 1);
             ApplyCapacityClamp(cell, map, itemDef, ref space);
+            return Math.Max(space, 0);
+        }
+
+        /// <summary>
+        /// Remaining units this thing can actually add. Def-wide room is cut by stacks it cannot join.
+        ///
+        /// Сколько штук эта вещь реально может добавить. Общий запас дефа режется стопками, с которыми она не слипается.
+        /// </summary>
+        public static int GetAllocatableUnitsAt(IntVec3 cell, Map map, Thing item, int requestedCount = 1)
+        {
+            if (item?.def == null)
+            {
+                return 0;
+            }
+
+            int space = Math.Max(requestedCount, 1);
+            ApplyCapacityClamp(cell, map, item, ref space);
             return Math.Max(space, 0);
         }
 
@@ -261,7 +310,7 @@ namespace HSKKebabLimits
                 return true;
             }
 
-            return GetAllocatableUnitsAt(job.targetB.Cell, map, haulThing.def, Math.Max(requestedCount, 1)) > 0;
+            return GetAllocatableUnitsAt(job.targetB.Cell, map, haulThing, Math.Max(requestedCount, 1)) > 0;
         }
 
         /// <summary>Ends a HaulToCell job when its destination no longer has kebab limits space for the haulable.</summary>

@@ -439,5 +439,72 @@ namespace HSKKebabLimits
 
             return Math.Max(0, maxSimilarStacks * perStackLimit - totalCount);
         }
+
+        /// <summary>
+        /// Remaining similar-stack room for this thing on this cell. Room in stacks on the cell it can join, plus room for a new stack while the group is under the stack cap. A full cap with nothing on this cell it can join is zero even when the def total is still under the numeric cap. Room in stacks on other cells does not count: placing here does not fill them. The thing already stored in the group is not counted against itself.
+        ///
+        /// Сколько места в лимите похожих стаков есть у этой вещи на этой клетке. Считается запас стопок на клетке, с которыми она слипается, и место под новую стопку, пока в группе их меньше лимита. Если лимит стопок уже занят и на этой клетке влиться некуда, место ноль, даже когда общее число штук ещё меньше потолка. Запас стопок на других клетках не считается: положить сюда не значит доложить туда. Вещь, которая уже лежит в этой группе, сама себе в счёт не идёт.
+        /// </summary>
+        internal static int SimilarSpaceForIncoming(IntVec3 cell, Map map, Thing incoming, StockpileLimitBundle profile)
+        {
+            if (incoming?.def == null || map == null || profile == null || !profile.EnforcesSimilarStackCap())
+            {
+                return int.MaxValue;
+            }
+
+            int maxStacks = profile.SimilarStackCount;
+            if (maxStacks <= 0)
+            {
+                return int.MaxValue;
+            }
+
+            SlotGroup slotGroup = map.haulDestinationManager.SlotGroupAt(cell);
+            if (slotGroup == null)
+            {
+                return int.MaxValue;
+            }
+
+            // Below the stack cap a free slot remains, so the def clamp stands. The snapshot includes this thing when it is already stored. At the cap, join room is read from the stacks themselves.
+            CapacityQueryCache.SlotGroupSnapshot snapshot = CapacityQueryCache.GetSnapshot(map, slotGroup);
+            if (snapshot != null)
+            {
+                snapshot.GetSimilar(incoming.def, out _, out int cachedStacks);
+                if (cachedStacks < maxStacks)
+                {
+                    return int.MaxValue;
+                }
+            }
+
+            int limit = profile.LimitFor(incoming.def);
+            int perStackLimit = Math.Min(incoming.def.stackLimit, limit);
+            int similarStacks = 0;
+            int totalCount = 0;
+            int absorbableOnCell = 0;
+            foreach (Thing item in slotGroup.HeldThings)
+            {
+                if (item?.def != incoming.def || item == incoming || item.def.category != ThingCategory.Item)
+                {
+                    continue;
+                }
+
+                totalCount += item.stackCount;
+                similarStacks++;
+                if (item.Position != cell || !item.CanStackWith(incoming))
+                {
+                    continue;
+                }
+
+                absorbableOnCell += Math.Max(0, perStackLimit - item.stackCount);
+            }
+
+            if (similarStacks > maxStacks)
+            {
+                return 0;
+            }
+
+            int numericSpace = Math.Max(0, maxStacks * perStackLimit - totalCount);
+            int newStackRoom = Math.Max(0, maxStacks - similarStacks) * perStackLimit;
+            return Math.Min(numericSpace, absorbableOnCell + newStackRoom);
+        }
     }
 }
