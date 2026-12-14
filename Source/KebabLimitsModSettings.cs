@@ -1370,6 +1370,7 @@ namespace HSKKebabLimits
             Text.Anchor = TextAnchor.UpperLeft;
 
             DrawResetSettingsButton(listing, viewWidth);
+            DrawSettingsRowSeparator(listing, viewWidth);
             DrawSettingsCheckboxRow(listing, "EnableLogging".Translate(), ref EnableLogging, defaultValue: false);
             DrawSettingsRowSeparator(listing, viewWidth);
             DrawSettingsCheckboxRow(listing, "PercentageMode".Translate(), ref PercentageMode, defaultValue: false,
